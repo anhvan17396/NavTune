@@ -9,4 +9,6 @@ obj/
 .vs/
 *.user
 windows/dist/
+windows-rust/target/
+windows-rust/dist/
 __pycache__/

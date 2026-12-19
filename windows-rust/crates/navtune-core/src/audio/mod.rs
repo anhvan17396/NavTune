@@ -1,0 +1,27 @@
+pub mod app_sessions;
+pub mod biquad;
+pub mod com_audio;
+pub mod detector;
+pub mod devices;
+pub mod engine;
+pub mod frame_ring;
+pub mod media;
+pub mod processor;
+pub mod resampler;
+pub mod spectrum;
+pub mod volume_mirror;
+pub mod yamnet;
+
+pub use app_sessions::{AppSessions, AppVolume, AudioApp, SessionWatcher};
+pub use biquad::{Biquad, ResponseTable};
+pub use com_audio::{AudioError, AudioFormat};
+pub use detector::{AutoPresetPolicy, ContentAnalyzer, ContentDetector, ContentKind, ContentResult};
+pub use devices::{AudioDevice, AudioDevices, DefaultDevice, DeviceMonitor, DeviceTransport};
+pub use engine::{AudioEngine, EngineEvent, EngineInfo, EngineState, LatencyMode};
+pub use frame_ring::{DriftController, FrameRing};
+pub use media::{MediaCommand, MediaInfo, MediaWatcher};
+pub use processor::{AudioProcessor, FREQUENCIES};
+pub use resampler::Resampler;
+pub use spectrum::{SpectrumAnalyzer, SpectrumModel, FFT_SIZE, SPECTRUM_BAND_COUNT};
+pub use volume_mirror::VolumeMirror;
+pub use yamnet::YamNet;
