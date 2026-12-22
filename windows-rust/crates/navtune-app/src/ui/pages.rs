@@ -78,6 +78,7 @@ pub enum UiAction {
     CycleThemeStyle,
     SyncThemeChrome,
     SyncMiniMode,
+    OpenMiniPresetMenu,
     CloseMiniPlayer,
     QuitApp,
 }
@@ -2295,7 +2296,7 @@ fn draw_settings_page(
         *action = UiAction::ToggleMiniPlayer;
     }
     y += 24.0;
-    let music_h = 180.0;
+    let music_h = 268.0;
     c.draw_glass_card(x, y, w, music_h, 12.0, theme.card_bg, theme.border, theme.dark);
 
     // Row 1: Theme Style Picker (5 curated styles!)
@@ -2356,22 +2357,77 @@ fn draw_settings_page(
     }
     c.draw_line(x + 16.0, y + 92.0, x + w - 16.0, y + 92.0, theme.separator, 1.0);
 
-    // Row 3: Dynamic background switch
+    // Row 3: Mini-Player Visualizer Style (8 styles)
+    c.draw_text(
+        tr("Kiểu sóng nhạc thẻ nổi", "Mini player visualizer"),
+        x + 16.0, y + 100.0, 220.0, 30.0, FontSpec::ui(13.0, 500), theme.text_primary, TextAlign::Left, VAlign::Center,
+    );
+    let viz_choices: [(&str, &str); 8] = [
+        ("bars", tr("Sóng màu", "Gradient bars")),
+        ("wmp_green", tr("Thanh xanh WMP", "WMP Green")),
+        ("vu_meter", tr("Đồng hồ VU", "VU Meter")),
+        ("oscilloscope", tr("Dao động ký (Winamp)", "Oscilloscope")),
+        ("mirror", tr("Gương đối xứng (NCS)", "Mirror Spectrum")),
+        ("radial", tr("Vòng tròn (Trap Nation)", "Radial Ring")),
+        ("ribbons", tr("Dải sóng (Apple Music)", "Flowing Ribbons")),
+        ("soundcloud", tr("Sóng SoundCloud", "SoundCloud")),
+    ];
+    let cur_viz = state.config.mini_visualizer_style.as_str();
+    let cur_viz_label = viz_choices
+        .iter()
+        .find(|(id, _)| *id == cur_viz)
+        .map(|(_, l)| *l)
+        .unwrap_or(viz_choices[0].1);
+    let viz_opts: Vec<DropdownOption> = viz_choices
+        .iter()
+        .map(|&(id, label)| DropdownOption {
+            id: id.to_string(),
+            label: label.to_string(),
+            selected: id == cur_viz,
+        })
+        .collect();
+    if let Some(picked) = draw_dropdown(
+        c,
+        theme,
+        input,
+        mem,
+        6003,
+        Rect::new(x + w - 236.0, y + 100.0, 220.0, 30.0),
+        cur_viz_label,
+        viz_opts,
+        true,
+    ) {
+        state.set_mini_visualizer_style(&picked);
+    }
+    c.draw_line(x + 16.0, y + 138.0, x + w - 16.0, y + 138.0, theme.separator, 1.0);
+
+    // Row 4: Portrait layout switch for mini player
+    c.draw_text(
+        tr("Thẻ nổi phát nhạc dạng dọc (Portrait — sóng nhạc lớn hơn)", "Portrait floating mini player (larger visualizer stage)"),
+        x + 16.0, y + 142.0, w - 90.0, 36.0, FontSpec::ui(13.0, 400), theme.text_primary, TextAlign::Left, VAlign::Center,
+    );
+    if draw_switch(c, theme, input, mem, x + w - 58.0, y + 149.0, state.config.mini_portrait, true) {
+        state.toggle_mini_portrait();
+        *action = UiAction::SyncMiniMode;
+    }
+    c.draw_line(x + 16.0, y + 182.0, x + w - 16.0, y + 182.0, theme.separator, 1.0);
+
+    // Row 5: Dynamic background switch
     c.draw_text(
         tr("Nền phát nhạc động (Ambient Glow + ảnh bìa mờ đổi màu theo bài hát)", "Dynamic music background (Ambient Glow + blurred album cover)"),
-        x + 16.0, y + 96.0, w - 90.0, 36.0, FontSpec::ui(13.0, 400), theme.text_primary, TextAlign::Left, VAlign::Center,
+        x + 16.0, y + 186.0, w - 90.0, 36.0, FontSpec::ui(13.0, 400), theme.text_primary, TextAlign::Left, VAlign::Center,
     );
-    if draw_switch(c, theme, input, mem, x + w - 58.0, y + 103.0, state.config.dynamic_background, true) {
+    if draw_switch(c, theme, input, mem, x + w - 58.0, y + 193.0, state.config.dynamic_background, true) {
         state.set_dynamic_background(!state.config.dynamic_background);
     }
-    c.draw_line(x + 16.0, y + 136.0, x + w - 16.0, y + 136.0, theme.separator, 1.0);
+    c.draw_line(x + 16.0, y + 226.0, x + w - 16.0, y + 226.0, theme.separator, 1.0);
 
-    // Row 4: Auto mini player switch
+    // Row 6: Auto mini player switch
     c.draw_text(
         tr("Tự hiện màn hình nhỏ nổi khi Spotify, YouTube… đang phát nhạc", "Auto-show floating mini player when Spotify, YouTube… starts playing"),
-        x + 16.0, y + 140.0, w - 90.0, 36.0, FontSpec::ui(13.0, 400), theme.text_primary, TextAlign::Left, VAlign::Center,
+        x + 16.0, y + 230.0, w - 90.0, 36.0, FontSpec::ui(13.0, 400), theme.text_primary, TextAlign::Left, VAlign::Center,
     );
-    if draw_switch(c, theme, input, mem, x + w - 58.0, y + 147.0, state.config.auto_mini_player, true) {
+    if draw_switch(c, theme, input, mem, x + w - 58.0, y + 237.0, state.config.auto_mini_player, true) {
         state.set_auto_mini_player(!state.config.auto_mini_player);
     }
     y += music_h + 10.0;

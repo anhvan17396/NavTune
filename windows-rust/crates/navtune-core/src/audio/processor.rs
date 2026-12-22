@@ -87,6 +87,8 @@ struct AudioState {
     gain_reduction_db: f32,
     input_level: f32,
     output_level: f32,
+    output_level_l: f32,
+    output_level_r: f32,
     attack: f32,
     release: f32,
     limiter_fast_release: f32,
@@ -128,6 +130,8 @@ impl AudioState {
             gain_reduction_db: 0.0,
             input_level: 0.0,
             output_level: 0.0,
+            output_level_l: 0.0,
+            output_level_r: 0.0,
             attack: 0.0,
             release: 0.0,
             limiter_fast_release: 0.0,
@@ -416,6 +420,8 @@ pub struct AudioProcessor {
     callbacks: AtomicI64,
     published_input_level: AtomicU32,
     published_output_level: AtomicU32,
+    published_output_level_l: AtomicU32,
+    published_output_level_r: AtomicU32,
     published_gr_db: AtomicU32,
 }
 
@@ -450,6 +456,8 @@ impl AudioProcessor {
             callbacks: AtomicI64::new(0),
             published_input_level: AtomicU32::new(0),
             published_output_level: AtomicU32::new(0),
+            published_output_level_l: AtomicU32::new(0),
+            published_output_level_r: AtomicU32::new(0),
             published_gr_db: AtomicU32::new(0),
         }
     }
@@ -504,6 +512,8 @@ impl AudioProcessor {
             st.warmth_lp = [0.0; MAX_CHANNELS];
             st.input_level = 0.0;
             st.output_level = 0.0;
+            st.output_level_l = 0.0;
+            st.output_level_r = 0.0;
             st.gain_reduction_db = 0.0;
             st.limiter_gain = 1.0;
             st.limiter_slow_gain = 1.0;
@@ -513,6 +523,8 @@ impl AudioProcessor {
         }
         self.published_input_level.store(0, Ordering::Relaxed);
         self.published_output_level.store(0, Ordering::Relaxed);
+        self.published_output_level_l.store(0, Ordering::Relaxed);
+        self.published_output_level_r.store(0, Ordering::Relaxed);
         self.published_gr_db.store(0, Ordering::Relaxed);
 
         let mut slot = self.params_slot.lock().unwrap();
@@ -557,6 +569,13 @@ impl AudioProcessor {
         f32::from_bits(self.published_output_level.load(Ordering::Relaxed))
     }
 
+    pub fn current_output_levels_lr(&self) -> (f32, f32) {
+        (
+            f32::from_bits(self.published_output_level_l.load(Ordering::Relaxed)),
+            f32::from_bits(self.published_output_level_r.load(Ordering::Relaxed)),
+        )
+    }
+
     pub fn current_gain_reduction_db(&self) -> f32 {
         f32::from_bits(self.published_gr_db.load(Ordering::Relaxed))
     }
@@ -586,10 +605,14 @@ impl AudioProcessor {
         if let Ok(mut st) = self.audio_state.try_lock() {
             st.input_level = 0.0;
             st.output_level = 0.0;
+            st.output_level_l = 0.0;
+            st.output_level_r = 0.0;
             st.gain_reduction_db = 0.0;
         }
         self.published_input_level.store(0, Ordering::Relaxed);
         self.published_output_level.store(0, Ordering::Relaxed);
+        self.published_output_level_l.store(0, Ordering::Relaxed);
+        self.published_output_level_r.store(0, Ordering::Relaxed);
         self.published_gr_db.store(0, Ordering::Relaxed);
     }
 
@@ -751,12 +774,25 @@ impl AudioProcessor {
             }
         }
 
+        let peak_l = Self::channel_peak(&st.scratch, 0, frames);
+        let peak_r = if channels >= 2 {
+            Self::channel_peak(&st.scratch, 1, frames)
+        } else {
+            peak_l
+        };
+        let out_peak = Self::peak(&st.scratch, frames, channels);
         st.input_level = in_peak.max(st.input_level * st.block_level_decay);
-        st.output_level = Self::peak(&st.scratch, frames, channels).max(st.output_level * st.block_level_decay);
+        st.output_level = out_peak.max(st.output_level * st.block_level_decay);
+        st.output_level_l = peak_l.max(st.output_level_l * st.block_level_decay);
+        st.output_level_r = peak_r.max(st.output_level_r * st.block_level_decay);
         self.published_input_level
             .store(st.input_level.to_bits(), Ordering::Relaxed);
         self.published_output_level
             .store(st.output_level.to_bits(), Ordering::Relaxed);
+        self.published_output_level_l
+            .store(st.output_level_l.to_bits(), Ordering::Relaxed);
+        self.published_output_level_r
+            .store(st.output_level_r.to_bits(), Ordering::Relaxed);
         self.published_gr_db
             .store(st.gain_reduction_db.to_bits(), Ordering::Relaxed);
 
@@ -777,6 +813,17 @@ impl AudioProcessor {
         }
 
         in_peak
+    }
+
+    fn channel_peak(scratch: &[f32], ch: usize, frames: usize) -> f32 {
+        let mut result = 0.0f32;
+        for &x in &scratch[ch * MAX_FRAMES..ch * MAX_FRAMES + frames] {
+            let a = x.abs();
+            if a > result {
+                result = a;
+            }
+        }
+        result
     }
 
     fn peak(scratch: &[f32], frames: usize, channels: usize) -> f32 {

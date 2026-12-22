@@ -331,6 +331,7 @@ impl Glyphs {
     pub const VOCAL: &'static str = "\u{E720}";
     pub const WARMTH: &'static str = "\u{E9CA}";
     pub const CROP: &'static str = "\u{E7A8}";
+    pub const ROTATE: &'static str = "\u{E7AD}";
 
     pub fn for_symbol(symbol: &str) -> &'static str {
         match symbol {

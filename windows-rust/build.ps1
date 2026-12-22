@@ -49,8 +49,8 @@ if (-not (Test-Path $builtExe)) { throw "Expected binary not found at $builtExe"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 Copy-Item $builtExe (Join-Path $out 'NavTune.exe')
-Copy-Item "$root\..\windows\README.md" "$out\README.md"
-Copy-Item "$root\..\windows\THIRD-PARTY-NOTICES.txt" "$out\THIRD-PARTY-NOTICES.txt"
+Copy-Item "$root\README.md" "$out\README.md"
+Copy-Item "$root\THIRD-PARTY-NOTICES.txt" "$out\THIRD-PARTY-NOTICES.txt"
 
 $zip = Join-Path $dist "$name.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
@@ -65,7 +65,7 @@ if (-not $NoInstaller) {
         Write-Warning 'Inno Setup 6 (ISCC.exe) not found: skipping installer.'
     }
     else {
-        & $iscc /Qp "/DAppVersion=$version" "/DSourceExe=$out\NavTune.exe" "/DOutputDir=$dist" "$root\..\windows\installer\NavTune.iss"
+        & $iscc /Qp "/DAppVersion=$version" "/DSourceExe=$out\NavTune.exe" "/DOutputDir=$dist" "$root\installer\NavTune.iss"
         if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
         $setupExe = Join-Path $dist "NavTune-Setup-$version.exe"
         Write-Host "Installer: $setupExe ($([math]::Round((Get-Item $setupExe).Length / 1MB, 2)) MB)" -ForegroundColor Green

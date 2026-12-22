@@ -143,6 +143,10 @@ pub struct AppState {
     pub smooth_palette: [Color; 3],
     pub target_palette: [Color; 3],
     pub smooth_bass: f32,
+    pub smooth_vu_l: f32,
+    pub smooth_vu_r: f32,
+    pub vu_peak_l: f32,
+    pub vu_peak_r: f32,
     pub anim_phase: f32,
     pub vinyl_angle: f32,
     pub vinyl_speed: f32,
@@ -257,6 +261,10 @@ impl AppState {
             smooth_palette: [Color::BRAND_CYAN, Color::BRAND_INDIGO, Color::BRAND_PURPLE],
             target_palette: [Color::BRAND_CYAN, Color::BRAND_INDIGO, Color::BRAND_PURPLE],
             smooth_bass: 0.0,
+            smooth_vu_l: 0.0,
+            smooth_vu_r: 0.0,
+            vu_peak_l: 0.0,
+            vu_peak_r: 0.0,
             anim_phase: 0.0,
             vinyl_angle: 0.0,
             vinyl_speed: 0.0,
@@ -524,6 +532,15 @@ impl AppState {
             self.engine.processor().current_output_level()
         } else {
             0.0
+        }
+    }
+
+    pub fn recent_waveform(&self, out: &mut [f32]) -> bool {
+        if self.is_processing() {
+            self.engine.processor().copy_recent_samples(out);
+            true
+        } else {
+            false
         }
     }
 
@@ -853,6 +870,50 @@ impl AppState {
         self.dirty_ui = true;
     }
 
+    pub fn set_mini_visualizer_style(&mut self, style: &str) {
+        let normalized = match style {
+            "wmp_green" | "vu_meter" | "oscilloscope" | "mirror" | "radial" | "ribbons"
+            | "soundcloud" => style,
+            _ => "bars",
+        };
+        if self.config.mini_visualizer_style != normalized {
+            self.config.mini_visualizer_style = normalized.to_string();
+            self.schedule_save();
+        }
+        self.dirty_ui = true;
+    }
+
+    pub fn cycle_mini_visualizer_style(&mut self) {
+        const ORDER: [&str; 8] = [
+            "bars",
+            "wmp_green",
+            "vu_meter",
+            "oscilloscope",
+            "mirror",
+            "radial",
+            "ribbons",
+            "soundcloud",
+        ];
+        let idx = ORDER
+            .iter()
+            .position(|&s| s == self.config.mini_visualizer_style.as_str())
+            .unwrap_or(0);
+        let next = ORDER[(idx + 1) % ORDER.len()];
+        self.set_mini_visualizer_style(next);
+    }
+
+    pub fn set_mini_portrait(&mut self, value: bool) {
+        if self.config.mini_portrait != value {
+            self.config.mini_portrait = value;
+            self.schedule_save();
+        }
+        self.dirty_ui = true;
+    }
+
+    pub fn toggle_mini_portrait(&mut self) {
+        self.set_mini_portrait(!self.config.mini_portrait);
+    }
+
     pub fn set_media_fast_poll(&self, fast: bool) {
         if let Some(ref w) = self.media_watcher {
             w.set_fast_poll(fast);
@@ -943,6 +1004,10 @@ impl AppState {
         if self.preview_mode {
             self.smooth_palette = target;
             self.smooth_bass = 0.54;
+            self.smooth_vu_l = 0.68;
+            self.smooth_vu_r = 0.63;
+            self.vu_peak_l = 0.72;
+            self.vu_peak_r = 0.66;
             self.tonearm_pos = 1.0;
             return;
         }
@@ -983,6 +1048,43 @@ impl AppState {
         if self.smooth_bass < 0.004 && raw_bass == 0.0 {
             self.smooth_bass = 0.0;
         }
+
+        let (raw_vu_l, raw_vu_r) = if self.is_processing() {
+            let (l, r) = self.engine.processor().current_output_levels_lr();
+            let to_vu = |lin: f32| -> f32 {
+                if lin <= 1e-4 {
+                    0.0
+                } else {
+                    let db = 20.0 * lin.log10();
+                    ((db + 36.0) / 36.0).clamp(0.0, 1.0)
+                }
+            };
+            (to_vu(l), to_vu(r))
+        } else if is_playing {
+            let l = 0.42 + 0.24 * (self.anim_phase * 1.45).sin().abs() + 0.08 * (self.anim_phase * 3.1).cos();
+            let r = 0.40 + 0.24 * (self.anim_phase * 1.45 + 0.55).sin().abs() + 0.08 * (self.anim_phase * 2.7).sin();
+            (l.clamp(0.0, 0.92), r.clamp(0.0, 0.92))
+        } else {
+            (0.0, 0.0)
+        };
+        let step_vu = |cur: &mut f32, pk: &mut f32, target_v: f32| {
+            let t = if target_v > *cur {
+                (dt * 15.0).clamp(0.14, 0.60)
+            } else {
+                (dt * 5.2).clamp(0.05, 0.22)
+            };
+            *cur += (target_v - *cur) * t;
+            if *cur < 0.003 && target_v == 0.0 {
+                *cur = 0.0;
+            }
+            if target_v >= *pk {
+                *pk = target_v;
+            } else {
+                *pk = (*pk - dt * 0.45).max(*cur).max(0.0);
+            }
+        };
+        step_vu(&mut self.smooth_vu_l, &mut self.vu_peak_l, raw_vu_l);
+        step_vu(&mut self.smooth_vu_r, &mut self.vu_peak_r, raw_vu_r);
     }
 
     pub fn take_tray_hint(&mut self) -> bool {
