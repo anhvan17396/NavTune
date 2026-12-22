@@ -50,18 +50,22 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, ReleaseCapture, SetCapture, VK_CONTROL, VK_ESCAPE, VK_LEFT, VK_RIGHT, VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetCursorPos,
-    GetMessageW, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, KillTimer, LoadCursorW,
-    LoadIconW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SendMessageW, SetCursor,
-    SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
-    CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, HTCAPTION, HWND_NOTOPMOST, HWND_TOPMOST,
-    IDC_ARROW, IDC_HAND, MINMAXINFO, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, SM_CXSCREEN,
-    SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_RESTORE, SW_SHOW,
-    WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_ENDSESSION, WM_ERASEBKGND,
-    WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCLBUTTONDOWN, WM_PAINT, WM_POWERBROADCAST,
-    WM_QUERYENDSESSION, WM_SETCURSOR, WM_SETTINGCHANGE, WM_SIZE, WM_TIMER, WNDCLASSW,
-    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
+    DispatchMessageW, GetClientRect, GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowLongPtrW,
+    GetWindowRect, KillTimer, LoadCursorW, LoadIconW, PostQuitMessage, RegisterClassW,
+    RegisterWindowMessageW, SendMessageW, SetCursor, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx, TranslateMessage, CS_DBLCLKS,
+    CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION,
+    HTCLIENT, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_NOTOPMOST, HWND_TOPMOST,
+    IDC_ARROW, IDC_HAND, MF_CHECKED, MF_STRING, MINMAXINFO, MSG, PBT_APMRESUMEAUTOMATIC,
+    PBT_APMRESUMESUSPEND, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_SHOWWINDOW, SW_RESTORE, SW_SHOW, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_DESTROY, WM_DPICHANGED,
+    WM_ENDSESSION, WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDBLCLK,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCHITTEST, WM_NCLBUTTONDOWN,
+    WM_PAINT, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_SETCURSOR, WM_SETTINGCHANGE, WM_SIZE,
+    WM_TIMER, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW,
+    WS_POPUP,
 };
 
 use crate::autostart::{
@@ -838,6 +842,60 @@ fn resize_mini_player_for_mode(rc: &Rc<RefCell<AppHost>>) {
     }
 }
 
+fn open_mini_preset_menu(rc: &Rc<RefCell<AppHost>>) {
+    let (hwnd, presets, active_id) = {
+        let Ok(h) = rc.try_borrow() else { return };
+        let Some(ref mw) = h.mini_win else { return };
+        let list: Vec<(String, String)> = h
+            .state
+            .all_presets()
+            .into_iter()
+            .map(|p| (p.id, p.name))
+            .collect();
+        (mw.hwnd, list, h.state.sound.preset_id.clone())
+    };
+    if presets.is_empty() {
+        return;
+    }
+
+    let picked_id = unsafe {
+        let Ok(menu) = CreatePopupMenu() else { return };
+        for (i, (id, name)) in presets.iter().enumerate() {
+            let text_w = to_wide(name);
+            let flags = MF_STRING
+                | if active_id == *id {
+                    MF_CHECKED
+                } else {
+                    Default::default()
+                };
+            let _ = AppendMenuW(menu, flags, i + 1, PCWSTR(text_w.as_ptr()));
+        }
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let _ = SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenuEx(
+            menu,
+            (TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_BOTTOMALIGN).0,
+            pt.x,
+            pt.y,
+            hwnd,
+            None,
+        );
+        let _ = DestroyMenu(menu);
+        if cmd.0 > 0 {
+            presets.get((cmd.0 - 1) as usize).map(|(id, _)| id.clone())
+        } else {
+            None
+        }
+    };
+
+    if let Some(id) = picked_id {
+        if let Ok(mut h) = rc.try_borrow_mut() {
+            h.state.apply_preset_by_id(&id);
+        }
+    }
+}
+
 fn sync_mini_video_mirror(rc: &Rc<RefCell<AppHost>>) {
     let Ok(mut h) = rc.try_borrow_mut() else { return };
     if !h.state.mini_video_mode {
@@ -847,12 +905,16 @@ fn sync_mini_video_mirror(rc: &Rc<RefCell<AppHost>>) {
         }
         return;
     }
-    let Some((hwnd, dpi, lw)) = h.mini_win.as_ref().map(|mw| (mw.hwnd, mw.dpi, mw.logical_w)) else {
+    let Some((hwnd, dpi, lw, lh)) = h
+        .mini_win
+        .as_ref()
+        .map(|mw| (mw.hwnd, mw.dpi, mw.logical_w, mw.logical_h))
+    else {
         h.video_mirror.clear();
         return;
     };
     let scale = dpi / 96.0;
-    let vr = mini_video_rect(lw);
+    let vr = mini_video_rect(lw, lh);
     let dest = RECT {
         left: (vr.x * scale).round() as i32,
         top: (vr.y * scale).round() as i32,
@@ -1071,6 +1133,7 @@ fn execute_action(rc: &Rc<RefCell<AppHost>>, action: UiAction, owner: HWND) {
             resize_mini_player_for_mode(rc);
             sync_mini_video_mirror(rc);
         }
+        UiAction::OpenMiniPresetMenu => open_mini_preset_menu(rc),
         UiAction::CloseMiniPlayer => close_mini_player(rc, true),
         UiAction::QuitApp => quit_app(rc),
     }
@@ -1947,6 +2010,87 @@ unsafe extern "system" fn mini_wnd_proc(
 ) -> LRESULT {
     match msg {
         WM_ERASEBKGND => return LRESULT(1),
+        WM_NCHITTEST => {
+            let mut wr = RECT::default();
+            if unsafe { GetWindowRect(hwnd, &mut wr) }.is_ok() {
+                let (px, py) = unpack_lparam_xy(lparam);
+                let (sx, sy) = (px as i32, py as i32);
+                let border = 7;
+                let left = sx >= wr.left && sx < wr.left + border;
+                let right = sx <= wr.right && sx > wr.right - border;
+                let top = sy >= wr.top && sy < wr.top + border;
+                let bottom = sy <= wr.bottom && sy > wr.bottom - border;
+                let hit = match (left, right, top, bottom) {
+                    (true, _, true, _) => HTTOPLEFT,
+                    (_, true, true, _) => HTTOPRIGHT,
+                    (true, _, _, true) => HTBOTTOMLEFT,
+                    (_, true, _, true) => HTBOTTOMRIGHT,
+                    (true, _, _, _) => HTLEFT,
+                    (_, true, _, _) => HTRIGHT,
+                    (_, _, true, _) => HTTOP,
+                    (_, _, _, true) => HTBOTTOM,
+                    _ => HTCLIENT,
+                };
+                if hit != HTCLIENT {
+                    return LRESULT(hit as isize);
+                }
+            }
+            return LRESULT(HTCLIENT as isize);
+        }
+        WM_GETMINMAXINFO => {
+            let mmi = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
+            let mut dpi = 96.0f32;
+            let mut min_lw = 248.0f32;
+            let mut min_lh = 176.0f32;
+            with_host(hwnd, |rc| {
+                if let Ok(h) = rc.try_borrow() {
+                    if let Some(ref mw) = h.mini_win {
+                        dpi = mw.dpi;
+                    }
+                    if h.state.mini_video_mode {
+                        min_lw = 300.0;
+                        min_lh = 260.0;
+                    } else if h.state.config.mini_portrait {
+                        min_lw = 248.0;
+                        min_lh = 260.0;
+                    }
+                }
+            });
+            let scale = dpi / 96.0;
+            mmi.ptMinTrackSize.x = (min_lw * scale).round() as i32;
+            mmi.ptMinTrackSize.y = (min_lh * scale).round() as i32;
+            mmi.ptMaxTrackSize.x = (820.0 * scale).round() as i32;
+            mmi.ptMaxTrackSize.y = (720.0 * scale).round() as i32;
+            return LRESULT(0);
+        }
+        WM_SIZE => {
+            let w = (lparam.0 & 0xFFFF) as u32;
+            let h = ((lparam.0 >> 16) & 0xFFFF) as u32;
+            with_host(hwnd, |rc| {
+                let Ok(mut host) = rc.try_borrow_mut() else {
+                    unsafe { let _ = InvalidateRect(Some(hwnd), None, false); }
+                    return;
+                };
+                if let Some(ref mut mw) = host.mini_win {
+                    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96) as f32;
+                    mw.dpi = dpi;
+                    mw.logical_w = w.max(1) as f32 * 96.0 / dpi;
+                    mw.logical_h = h.max(1) as f32 * 96.0 / dpi;
+                    if let Some(ref rt) = mw.rt {
+                        let _ = unsafe {
+                            rt.Resize(&D2D_SIZE_U {
+                                width: w.max(1),
+                                height: h.max(1),
+                            })
+                        };
+                        unsafe { rt.SetDpi(dpi, dpi) };
+                    }
+                    mw.invalidate();
+                }
+            });
+            with_host(hwnd, |rc| sync_mini_video_mirror(rc));
+            return LRESULT(0);
+        }
         WM_KEYDOWN => {
             let vk = wparam.0 as u16;
             let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;

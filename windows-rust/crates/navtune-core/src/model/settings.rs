@@ -28,6 +28,10 @@ fn default_mini_art_style() -> String {
     "vinyl".to_string()
 }
 
+fn default_mini_visualizer_style() -> String {
+    "bars".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
@@ -61,6 +65,10 @@ pub struct AppConfig {
     pub theme_style: String,
     #[serde(default = "default_mini_art_style")]
     pub mini_art_style: String,
+    #[serde(default = "default_mini_visualizer_style")]
+    pub mini_visualizer_style: String,
+    #[serde(default)]
+    pub mini_portrait: bool,
     #[serde(default)]
     pub mini_pos_x: Option<i32>,
     #[serde(default)]
@@ -91,6 +99,8 @@ impl Default for AppConfig {
             auto_mini_player: true,
             theme_style: default_theme_style(),
             mini_art_style: default_mini_art_style(),
+            mini_visualizer_style: default_mini_visualizer_style(),
+            mini_portrait: false,
             mini_pos_x: None,
             mini_pos_y: None,
             user_presets: Vec::new(),

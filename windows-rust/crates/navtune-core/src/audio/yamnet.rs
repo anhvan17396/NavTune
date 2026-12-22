@@ -38,8 +38,8 @@ const LAYER_DEFS: [(usize, usize); 14] = [
 
 // Embedded read-only data in PE .rdata section: Windows demand-pages it,
 // so 0 bytes of RAM are used until Auto Preset is actually turned on!
-static YAMNET_BIN: &[u8] = include_bytes!("../../../../../windows/src/NavTune.Core/Resources/yamnet.bin");
-static YAMNET_CLASS_MAP: &str = include_str!("../../../../../windows/src/NavTune.Core/Resources/yamnet_class_map.csv");
+static YAMNET_BIN: &[u8] = include_bytes!("../../resources/yamnet.bin");
+static YAMNET_CLASS_MAP: &str = include_str!("../../resources/yamnet_class_map.csv");
 
 struct FeatureTables {
     hann: [f64; WINDOW],
