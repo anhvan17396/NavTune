@@ -19,8 +19,8 @@ fn main() {
     res.set("FileDescription", "NavTune – chỉnh âm thanh toàn hệ thống");
     res.set("CompanyName", "navtools.vn");
     res.set("LegalCopyright", "© navtools.vn");
-    res.set("ProductVersion", "1.6.0");
-    res.set("FileVersion", "1.6.0.0");
+    res.set("ProductVersion", "1.7.0");
+    res.set("FileVersion", "1.7.0.0");
     res.compile().expect("failed to compile Windows resources");
 }
 
