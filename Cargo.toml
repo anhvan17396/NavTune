@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/navtune-core",
+    "crates/navtune-app",
+]
+
+[workspace.package]
+version = "1.7.0"
+edition = "2024"
+rust-version = "1.88"
+
+[workspace.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-audio = "0.3"
+objc2-core-audio-types = "0.3"
+objc2-core-foundation = "0.3"
+objc2-foundation = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The DSP and YAMNet tests are unusably slow without optimizations.
+[profile.dev.package.navtune-core]
+opt-level = 2

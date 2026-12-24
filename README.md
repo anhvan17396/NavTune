@@ -2,128 +2,157 @@
 
 Ứng dụng chỉnh âm thanh toàn hệ thống cho macOS, thuộc hệ sinh thái [navtools.vn](https://navtools.vn). Miễn phí.
 
-NavTune nhận toàn bộ âm thanh của máy (YouTube, Chrome, Safari, Spotify…), chỉnh EQ và hiệu ứng, rồi phát ra tai nghe / loa đang dùng, kể cả Bluetooth.
+NavTune nhận toàn bộ âm thanh của máy (YouTube, Chrome, Safari, Spotify…), chỉnh EQ và hiệu ứng, rồi phát ra tai nghe / loa đang dùng, kể cả Bluetooth. Không cài driver, không cần quyền quản trị.
 
-## Mới trong v1.3: tắt tiếng từng ứng dụng
+**Bản Windows** nằm ở nhánh [`windows`](https://github.com/anhvan17396/NavTune/tree/windows): cùng bộ xử lý âm thanh, cùng preset và cùng định dạng file preset.
 
-Tắt tiếng một ứng dụng **ở loa / tai nghe của mình**, còn ứng dụng vẫn chạy và vẫn phát như bình thường:
+## Mới trong v1.7: viết lại bằng Rust
 
-- OBS vẫn livestream đủ tiếng. Âm thanh trong luồng phát do OBS tự trộn, không đi qua loa, nên có thể tắt tiếng chính OBS để khỏi nghe tiếng monitor mà không ảnh hưởng buổi live
-- Phần mềm ghi màn hình và nguồn "macOS Audio Capture" của OBS (ScreenCaptureKit) vẫn thu được tiếng của ứng dụng bị tắt. Đã đo: thu đủ mức −30,5 dB của tiếng thử trong lúc tiếng đó bị chặn khỏi loa
-- Bật ở trang **Ứng dụng** (nút loa hoặc chọn "Tắt tiếng ở loa") hoặc trên **thanh menu** (bấm tên ứng dụng đang phát)
-- Không tốn CPU, không giữ máy thức: dùng process tap chế độ "muted" gắn vào một aggregate device riêng không bao giờ chạy IO
-- Vẫn tắt tiếng khi NavTune ở chế độ chờ, khi nghe bản gốc (⌘B), khi đổi thiết bị. Tắt NavTune hoặc thoát app thì mọi ứng dụng có tiếng lại; nếu NavTune bị buộc thoát, macOS tự gỡ bộ tắt tiếng
-- Bật lại tiếng thì ứng dụng về đúng chế độ trước đó (EQ chung / preset riêng / không xử lý)
-- Lưu ý: macOS chặn tiếng của ứng dụng tới **mọi** thiết bị. Nếu ứng dụng phát thẳng vào thiết bị ảo (BlackHole, Loopback…) để OBS thu, tắt tiếng cũng chặn luôn đường đó
+Toàn bộ app được viết lại bằng Rust theo bản Windows 1.7.0, không còn Swift. Lần đầu mở, app tự lấy cài đặt, preset riêng và danh sách ứng dụng đã tắt tiếng từ bản 1.3.
 
-Sửa lỗi:
-- Bỏ qua tiến trình đã thoát khi cập nhật tap. Trước đây trường hợp này có thể khiến chuỗi xử lý chính phải khởi động lại và tạm mất EQ
-- Phản ứng ngay khi có tiến trình âm thanh mới (trước đây chờ 0,3 s)
-- Ghi nhật ký khi tap không nhận được âm thanh (thường do thiếu quyền)
+- **Giao diện mới** vẽ bằng GPU, 5 phong cách: Theo macOS, Kính tối, Kính sáng, Cyber Neon, OLED Tối giản
+- **Đang phát**: tên bài, ca sĩ, ảnh bìa và nút phát / dừng / chuyển bài cho Spotify, Music, YouTube trên trình duyệt…
+- **Màn hình nhỏ** luôn nổi trên cùng: đĩa than xoay, ảnh bìa hoặc video trực tiếp của cửa sổ đang phát, 8 kiểu sóng nhạc, dạng ngang hoặc dọc
+- **Hiệu ứng mới**: Giọng hát nổi bật, Độ ấm Analog, và nút Âm thanh Studio bật nhanh cả bộ
+- **Âm lượng riêng từng ứng dụng** từ 0 đến 200%, kể cả khi ứng dụng đó vẫn dùng EQ chung
+- **Độ trễ xử lý** ba mức: Thấp, Cân bằng, An toàn
+- **Tự chọn preset theo nội dung** dùng YAMNet, chạy ngay trên máy, cùng cách chọn với bản Windows
+- Sửa lỗi: đổi thiết bị đúng lúc preset đang chuyển không còn lưu lại đường EQ dở dang
 
-## Mới trong v1.2: tối ưu hiệu năng
-
-Số đo thực tế trên Mac mini (Apple Silicon), phát qua loa Bluetooth:
-
-| Tình huống | CPU |
-|---|---|
-| v1.1, cửa sổ mở, đang phát nhạc | ~40% |
-| v1.2, đang phát nhạc, cửa sổ đóng hoặc bị che | **0,2–0,4%** |
-| v1.2, không có gì phát (chế độ chờ) | **0%**, không chặn máy ngủ |
-| Bộ xử lý âm thanh riêng (12 bộ lọc + mọi hiệu ứng, bản release) | **0,34% một nhân**, 36 µs cho mỗi khối 512 mẫu |
-
-RAM giảm từ ~160 MB xuống ~60 MB.
-
-- **Chế độ chờ**: không có ứng dụng nào phát tiếng trong 10 giây thì NavTune dừng IO; có tiếng là chạy lại ngay (theo thông báo của Core Audio, không thăm dò liên tục)
-- Biểu đồ phổ và đồng hồ vẽ bằng Core Animation theo display link, chỉ khi cửa sổ thực sự hiện trên màn hình
-- Giao diện dùng Observation: chỉ phần giao diện liên quan được vẽ lại khi dữ liệu đổi
-- DSP: xử lý theo khối, dạng planar, bỏ qua bộ lọc 0 dB, khối IO chạy thẳng trên luồng thời gian thực của HAL, không cấp phát bộ nhớ và không khoá trên luồng âm thanh
-- Lưu cài đặt khi dừng kéo thanh trượt; danh sách ứng dụng cập nhật theo sự kiện
-- Mở lại NavTune từ Finder/Launchpad sẽ hiện cửa sổ chính
-- Nhật ký hoạt động: `log show --last 1h --predicate 'subsystem == "vn.navtools.navtune"'`
-
-## Mới trong v1.1
-
-- **EQ riêng cho từng ứng dụng**: mỗi app dùng EQ chung, một preset riêng kèm âm lượng riêng, hoặc "Không xử lý"
-- **Tự chọn preset theo nội dung**: nhận dạng giọng nói, rap, guitar điện, nhạc điện tử, dàn nhạc, kèn, piano, guitar mộc bằng bộ phân loại âm thanh có sẵn của macOS (chạy trên máy), rồi chuyển preset mượt
-- **EQ tham số**: tối đa 10 băng, kéo điểm trực tiếp trên biểu đồ; 5 kiểu lọc Peak / Low shelf / High shelf / Low cut / High cut; chỉnh tần số, mức, Q
-- **Tiếng Việt / English**, đổi ngay trong Cài đặt hoặc màn hình chào
-- Giao diện mới: màu thương hiệu, biểu đồ phổ mượt hơn, thanh menu có preset nhanh
-
-## Tính năng (v1.0)
+## Tính năng
 
 **Bộ chỉnh âm**
-- EQ 10 băng (32 Hz – 16 kHz), ±12 dB, kèm biểu đồ phổ âm thanh thời gian thực và đường đáp tuyến EQ
-- 24 preset theo dòng nhạc: V-Pop, Bolero / Trữ tình, Ballad, Pop, Rock, Metal, EDM, Dance / Remix, Rap, R&B, K-Pop, Lo-fi, Jazz, Cổ điển, Acoustic, Piano, Giọng hát, Tăng Bass, Tăng Treble, Xem phim, Chơi game, Podcast, Nghe đêm…
-- Preset riêng: lưu, đổi tên, xoá, nhập / xuất file JSON để chia sẻ
+- EQ 10 băng (32 Hz – 16 kHz), ±12 dB, kèm biểu đồ phổ thời gian thực và đường đáp tuyến
+- EQ tham số tối đa 10 băng, kéo điểm ngay trên biểu đồ, 5 kiểu lọc: Peak, Low shelf, High shelf, Low cut, High cut
+- 24 preset theo dòng nhạc; preset riêng lưu, đổi tên, xoá, nhập / xuất file JSON
+- Bass, Độ trong, Giọng hát, Độ ấm, Không gian 3D, Cân bằng âm lượng, Tăng âm lượng; bộ limiter chống vỡ tiếng luôn bật
+- Nghe bản gốc để so sánh (⌘B)
 
-**Hiệu ứng**
-- Bass, Độ trong, Không gian 3D (mở rộng stereo), Cân bằng âm lượng, Tăng âm lượng
-- Bộ limiter chống vỡ tiếng luôn bật
+**Từng ứng dụng**
+- Dùng EQ chung, một preset riêng, hoặc giữ nguyên âm thanh gốc
+- **Tắt tiếng ở loa** mà ứng dụng vẫn phát bình thường: OBS vẫn livestream đủ tiếng, phần mềm ghi màn hình vẫn thu được. macOS chặn tiếng tới **mọi** thiết bị phát, nên ứng dụng phát vào thiết bị ảo (BlackHole, Loopback…) cũng bị chặn ở đó
+- Tắt NavTune hoặc thoát app thì mọi ứng dụng có tiếng lại; nếu app bị buộc thoát, macOS tự gỡ
 
 **Thiết bị**
 - Chọn thiết bị phát hoặc theo mặc định của macOS
 - Nhớ cài đặt riêng cho từng thiết bị, tự đổi khi kết nối tai nghe / loa Bluetooth
-
-**Ổn định**
-- Tự khởi động lại khi mất tín hiệu, khi thiết bị đổi tần số lấy mẫu, khi máy thức dậy sau ngủ
-- Nếu NavTune tắt hoặc gặp sự cố, âm thanh gốc tự trở lại bình thường
+- Tự khởi động lại khi mất tín hiệu, khi thiết bị đổi tần số lấy mẫu, khi máy thức dậy
+- Không có gì phát trong 10 giây thì vào chế độ chờ, có tiếng là chạy lại ngay
 
 **Tiện ích**
-- Biểu tượng trên thanh menu để chỉnh nhanh, cửa sổ chính để chỉnh chi tiết
-- Nghe bản gốc để so sánh (⌘B), khởi động cùng máy, hiện / ẩn trên Dock, màn hình hướng dẫn lần đầu
+- Bảng chỉnh nhanh ở thanh menu, chuột phải để mở menu
+- Tiếng Việt / English, khởi động cùng máy, hiện / ẩn trên Dock
 
-## Yêu cầu
+## Cài đặt và quyền
 
-- macOS 15 trở lên
-- Xcode / Swift 6 để build
+Cần macOS 15 trở lên. Lần đầu mở, bấm **Bắt đầu sử dụng**. macOS sẽ hỏi quyền **ghi âm thanh hệ thống**, bấm **Cho phép**. NavTune chờ đến khi được trả lời; trong lúc đó âm thanh vẫn phát như chưa chỉnh.
+
+| Quyền | Khi nào cần |
+|---|---|
+| Ghi âm thanh hệ thống | Bắt buộc, để nhận được âm thanh của các ứng dụng |
+| Ghi màn hình | Chỉ khi chọn **Video trực tiếp** ở màn hình nhỏ. Bật xong phải mở lại app |
+
+Đã lỡ từ chối: Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Ghi màn hình & âm thanh hệ thống → bật NavTune.
+
+Âm thanh chỉ được xử lý trên máy, không ghi lại và không gửi đi đâu.
+
+## Cần biết
+
+- **Đang livestream cả màn hình**: màn hình nhỏ tự hiện khi có nhạc và sẽ lọt vào luồng phát. Tắt ở *Cài đặt → Tự hiện màn hình nhỏ khi Spotify, YouTube… phát nhạc*.
+- Tên bài và ảnh bìa lấy qua một API riêng của Apple. Nếu Apple thay đổi API này, chỉ phần Đang phát biến mất, âm thanh không bị ảnh hưởng.
+- Giao diện tự vẽ nên chưa dùng được với VoiceOver.
+- Cài đặt nằm ở `~/Library/Application Support/NavTune/settings.json`, nhật ký ở `~/Library/Logs/NavTune/navtune.log`.
 
 ## Build, chạy và đóng gói
 
+Cần [Rust](https://rustup.rs) 1.88 trở lên và Command Line Tools của Xcode (`xcode-select --install`). Nếu Terminal báo không có lệnh `cargo`, chạy `. "$HOME/.cargo/env"` trước.
+
 ```sh
-./scripts/build_app.sh        # tạo build/NavTune.app
+./scripts/build_app.sh               # tạo build/NavTune.app
+./scripts/build_app.sh build/new     # tạo vào thư mục khác, khi NavTune đang chạy từ build/
 open build/NavTune.app
-swift test                    # kiểm tra bộ xử lý âm thanh
-./scripts/make_dmg.sh         # tạo build/NavTune-<phiên bản>.dmg
+cargo test --workspace               # kiểm tra bộ xử lý âm thanh, nhận dạng nội dung, cài đặt, giao diện
+./scripts/make_dmg.sh                # tạo build/NavTune-<phiên bản>.dmg
+./scripts/make_icon.sh               # vẽ lại Resources/AppIcon.icns sau khi đổi logo
 ```
 
-Lần đầu mở, bấm **Bắt đầu sử dụng**. macOS sẽ hỏi quyền **ghi âm thanh hệ thống**, bấm **Cho phép**. Nếu đã lỡ từ chối:
-Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Ghi màn hình & âm thanh hệ thống → bật NavTune.
+Script build không ghi đè app đang chạy, vì làm vậy macOS sẽ coi app là đã bị thay đổi và có thể thu lại quyền.
+
+Dùng khi phát triển, không đụng tới thiết bị âm thanh:
+
+```sh
+cargo run -- --preview                                       # mở app với dữ liệu mẫu
+cargo run -- --screenshots <thư mục> [vi|en] [dark|light|neon|minimal]
+```
+
+Đặt biến `NAVTUNE_DATA=<thư mục>` để app dùng cài đặt ở thư mục khác.
+
+Kiểm tra đường phát trên một thiết bị thật (chỉ phát im lặng, không cần cấp quyền):
+
+```sh
+NAVTUNE_TEST_DEVICE=<UID thiết bị> cargo test -p navtune-core --lib -- --ignored
+```
+
+Số phiên bản nằm ở `Cargo.toml`; script build tự ghi vào app.
+
+## Hiệu năng
+
+Đo trên Mac mini M4, macOS 27, bản release:
+
+| Tình huống | Kết quả |
+|---|---|
+| Không mở cửa sổ, chưa xử lý âm thanh | 0% CPU, ~14 MB RAM |
+| Một cửa sổ đang chuyển động (30 hình/giây) | ~4% một nhân |
+| Cửa sổ chính và màn hình nhỏ cùng lúc | ~6,4% một nhân |
+| Riêng bộ xử lý âm thanh, EQ 10 băng | 0,27% một nhân |
+| Riêng bộ xử lý âm thanh, EQ và mọi hiệu ứng | 0,45% một nhân |
+
+Cửa sổ bị che hoặc đóng thì ngừng vẽ hoàn toàn.
 
 ## Phát hành công khai
 
-Bản build mặc định chỉ ký tạm (ad-hoc), chạy tốt trên máy này. Máy khác sẽ bị Gatekeeper cảnh báo. Mỗi lần build lại, chữ ký ad-hoc đổi nên macOS hỏi lại quyền ghi âm thanh hệ thống, và NavTune chờ đến khi bấm **Cho phép**. Ký bằng Developer ID thì quyền được giữ qua các bản cập nhật. Để người dùng cài không bị cảnh báo:
+Bản build mặc định chỉ ký tạm (ad-hoc), chạy tốt trên máy này. Máy khác sẽ bị Gatekeeper cảnh báo. Mỗi lần build lại, chữ ký ad-hoc đổi nên macOS hỏi lại quyền ghi âm thanh hệ thống. Ký bằng Developer ID thì quyền được giữ qua các bản cập nhật:
 
 1. Đăng ký Apple Developer Program (99 USD/năm), tạo chứng chỉ **Developer ID Application**.
 2. Build và ký:
    ```sh
-   SIGN_IDENTITY="Developer ID Application: <Tên> (<TEAMID>)" ./scripts/build_app.sh
-   SIGN_IDENTITY="Developer ID Application: <Tên> (<TEAMID>)" ./scripts/make_dmg.sh
+   export SIGN_IDENTITY="Developer ID Application: <Tên> (<TEAMID>)"
+   ./scripts/build_app.sh && ./scripts/make_dmg.sh
    ```
 3. Notarize:
    ```sh
-   xcrun notarytool submit build/NavTune-1.3.0.dmg --keychain-profile <profile> --wait
-   xcrun stapler staple build/NavTune-1.3.0.dmg
+   xcrun notarytool submit build/NavTune-1.7.0.dmg --keychain-profile <profile> --wait
+   xcrun stapler staple build/NavTune-1.7.0.dmg
    ```
+
+App chỉ được build cho loại chip của máy đang build (Apple Silicon hoặc Intel).
 
 ## Cấu trúc mã
 
-| Thư mục / file | Vai trò |
+`crates/navtune-core`: âm thanh và dữ liệu, không có giao diện.
+
+| File | Vai trò |
 |---|---|
-| `Audio/TapChain.swift` | Một chuỗi xử lý: process tap (Core Audio) + bộ xử lý + aggregate device phát ra thiết bị |
-| `Audio/AudioRouter.swift` | Chia âm thanh: chuỗi chính cho EQ chung, mỗi app có preset riêng một chuỗi |
-| `Audio/MuteTap.swift` | Tắt tiếng ứng dụng ở loa mà không ảnh hưởng ứng dụng, livestream, ghi hình |
-| `Audio/AudioProcesses.swift` | Tìm tiến trình đang dùng âm thanh và app sở hữu nó (Chrome Helper → Chrome) |
-| `Audio/ContentDetector.swift` | Nhận dạng nội dung bằng SoundAnalysis để tự chọn preset |
-| `Audio/ActivityMonitor.swift` | Biết tiến trình nào đang phát tiếng (theo thông báo Core Audio) để vào / thoát chế độ chờ |
-| `Model/SpectrumModel.swift` | Tính phổ theo yêu cầu khi có biểu đồ đang hiện |
-| `Views/LiveLayers.swift` | Biểu đồ phổ và đồng hồ vẽ bằng Core Animation + display link |
-| `Model/L10n.swift` | Song ngữ Việt / Anh |
-| `Audio/AudioProcessor.swift` | Chuỗi xử lý thời gian thực: preamp → EQ 10 băng → bass / độ trong → stereo width → cân bằng âm lượng → boost → limiter |
-| `Audio/Biquad.swift` | Bộ lọc peaking / shelf (RBJ cookbook) và tính đáp tuyến |
-| `Audio/SpectrumAnalyzer.swift` | FFT (Accelerate) cho biểu đồ phổ |
-| `Audio/AudioDevice.swift` | Liệt kê thiết bị phát |
-| `Model/AppState.swift` | Trạng thái app, lưu cài đặt, theo dõi thiết bị, tự phục hồi |
-| `Model/Presets.swift`, `Model/SoundSettings.swift` | Preset và cài đặt âm thanh |
-| `Views/` | Giao diện: cửa sổ chính, thanh menu, hướng dẫn |
-| `Tests/` | Kiểm tra bộ xử lý âm thanh |
+| `audio/tap_chain.rs` | Một chuỗi xử lý: process tap (Core Audio) + bộ xử lý + aggregate device phát ra thiết bị |
+| `audio/mute_tap.rs` | Tắt tiếng ứng dụng ở loa mà không ảnh hưởng ứng dụng, livestream, ghi hình |
+| `audio/router.rs` | Chia âm thanh: chuỗi chính cho EQ chung, mỗi ứng dụng cần âm thanh riêng một chuỗi |
+| `audio/engine.rs` | Bật / tắt, chế độ chờ, phát hiện mất tín hiệu |
+| `audio/processes.rs`, `activity.rs` | Tiến trình nào dùng âm thanh, thuộc ứng dụng nào (Chrome Helper → Chrome), đang phát hay không |
+| `audio/processor.rs`, `biquad.rs`, `spectrum.rs` | Bộ xử lý thời gian thực, bộ lọc, phổ; chung với bản Windows |
+| `audio/detector.rs`, `yamnet.rs`, `resampler.rs` | Nhận dạng nội dung để tự chọn preset; chung với bản Windows |
+| `audio/media.rs`, `now_playing.js` | Bài đang phát và nút điều khiển |
+| `audio/hal.rs`, `devices.rs` | Lớp mỏng trên Core Audio, danh sách thiết bị |
+| `model/` | Cài đặt, preset, quy tắc từng ứng dụng, song ngữ; `legacy.rs` đọc cài đặt của bản 1.0–1.3 |
+
+`crates/navtune-app`: ứng dụng.
+
+| Thư mục | Vai trò |
+|---|---|
+| `state/` | App đang làm gì và nhớ gì; không vẽ, không mở cửa sổ |
+| `ui/` | Các trang, bảng ở thanh menu, màn hình nhỏ, biểu đồ, phong cách |
+| `gfx/` | Bộ vẽ trên Metal, chữ bằng Core Text |
+| `mac/` | Phần nói chuyện với AppKit: cửa sổ, thanh menu, hộp thoại, video trực tiếp (ScreenCaptureKit) |
+
+## Giấy phép bên thứ ba
+
+YAMNet (Google, Apache 2.0), tên các lớp âm thanh AudioSet (Google, CC BY 4.0) và các thư viện Rust (MIT). Chi tiết trong [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt), đi kèm trong app.

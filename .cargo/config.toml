@@ -1,0 +1,3 @@
+# The oldest macOS that NavTune runs on. Keep in step with LSMinimumSystemVersion in Resources/Info.plist.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "15.0"

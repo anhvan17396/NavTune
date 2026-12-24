@@ -1,33 +1,30 @@
 #!/bin/zsh
-# Builds NavTune.app into ./build
+# Builds NavTune.app into ./build, or into the folder given as an argument.
 # Set SIGN_IDENTITY="Developer ID Application: ..." to sign for public distribution.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+path+=("$HOME/.cargo/bin")
 
-ICON="Resources/AppIcon.icns"
-if [[ ! -f "$ICON" ]]; then
-    echo "Generating app icon…"
-    TMP="$(mktemp -d)"
-    swift scripts/make_icon.swift "$TMP/icon.png"
-    ICONSET="$TMP/AppIcon.iconset"
-    mkdir -p "$ICONSET"
-    for s in 16 32 128 256 512; do
-        sips -z $s $s "$TMP/icon.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-        sips -z $((s * 2)) $((s * 2)) "$TMP/icon.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
-    done
-    iconutil -c icns "$ICONSET" -o "$ICON"
-    rm -rf "$TMP"
+APP="${1:-build}/NavTune.app"
+# A running app whose files are replaced loses its permission to hear the sound of this Mac.
+# (Not a pipe: grep stops reading at the first match, and pipefail would count that as a failure.)
+if grep -Fxq "${APP:A}/Contents/MacOS/NavTune" <<< "$(ps -axo comm=)"; then
+    echo "NavTune is running from $APP. Quit it first, or build into another folder:" >&2
+    echo "    $0 build/new" >&2
+    exit 1
 fi
 
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/NavTune"
+cargo build --release -p navtune-app
 
-APP="build/NavTune.app"
+VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/NavTune"
+cp target/release/NavTune "$APP/Contents/MacOS/NavTune"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp "$ICON" "$APP/Contents/Resources/AppIcon.icns"
+for key in CFBundleShortVersionString CFBundleVersion; do
+    /usr/libexec/PlistBuddy -c "Set $key $VERSION" "$APP/Contents/Info.plist"
+done
+cp Resources/AppIcon.icns THIRD-PARTY-NOTICES.txt "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
@@ -37,4 +34,4 @@ else
     codesign --force --sign - "$APP"
 fi
 
-echo "Built $APP"
+echo "Built $APP ($VERSION)"

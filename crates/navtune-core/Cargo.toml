@@ -1,0 +1,21 @@
+[package]
+name = "navtune-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "NavTune audio engine and data model: DSP, Core Audio process taps, presets, settings"
+publish = false
+
+[dependencies]
+block2.workspace = true
+dispatch2.workspace = true
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-core-audio.workspace = true
+objc2-core-audio-types.workspace = true
+objc2-core-foundation.workspace = true
+objc2-foundation.workspace = true
+libc = "0.2"
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
